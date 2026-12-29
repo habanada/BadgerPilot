@@ -1,0 +1,40 @@
+{
+  "language": "german",
+  "severity": {
+    "fatal": ["fataler fehler"],
+    "error": ["fehler"],
+    "warning": ["warnung"],
+    "hint": ["hinweis"]
+  },
+  "dialogs": {
+    "license_or_security": ["lizenz", "sicherheit", "zertifikat", "registrier"],
+    "debugger_exception": ["exception-klasse", "eine exception", "debugger-exception"],
+    "reload": ["neu laden", "erneut laden"],
+    "overwrite": ["überschreiben", "ersetzen"],
+    "save": ["speichern"],
+    "discard": ["verwerfen"],
+    "missing_file": ["nicht gefunden", "fehlt"],
+    "project_group": ["projektgruppe"],
+    "outside_change": ["außerhalb"]
+  },
+  "buttons": {
+    "yes": ["Ja"],
+    "no": ["Nein"],
+    "yes_all": ["Alle Ja", "Ja für alle"],
+    "no_all": ["Alle Nein", "Nein für alle"],
+    "ok": ["OK"],
+    "cancel": ["Abbrechen"],
+    "retry": ["Wiederholen"],
+    "ignore": ["Ignorieren"],
+    "save": ["Speichern", "Ja"],
+    "save_all": ["Alles speichern", "Alle speichern", "Alle Ja"],
+    "discard": ["Verwerfen", "Nicht speichern", "Nein"],
+    "reload": ["Neu laden", "Ja"],
+    "reload_all": ["Alle neu laden", "Alles neu laden", "Alle Ja"],
+    "break": ["Anhalten", "Unterbrechen"],
+    "continue": ["Fortsetzen"]
+  },
+  "patterns": {
+    "debugger_exception": ["Exception der Klasse\\s+(\\S+)\\s+mit der Meldung\\s+'(.*)'"]
+  }
+}

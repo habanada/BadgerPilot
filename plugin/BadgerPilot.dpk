@@ -1,0 +1,27 @@
+// SPDX-FileCopyrightText: 2026 Selahattin Erkoc
+// SPDX-License-Identifier: MIT
+package BadgerPilot;
+
+{$DESCRIPTION 'BadgerPilot'}
+{$DESIGNONLY}
+{$IMPLICITBUILD ON}
+
+requires
+  rtl,
+  vcl,
+  designide,
+  xmlrtl;
+
+contains
+  BadgerPilot.Config in 'BadgerPilot.Config.pas',
+  BadgerPilot.Common in 'BadgerPilot.Common.pas',
+  BadgerPilot.Messages in 'BadgerPilot.Messages.pas',
+  BadgerPilot.Run in 'BadgerPilot.Run.pas',
+  BadgerPilot.Project in 'BadgerPilot.Project.pas',
+  BadgerPilot.Dialogs in 'BadgerPilot.Dialogs.pas',
+  BadgerPilot.Editor in 'BadgerPilot.Editor.pas',
+  BadgerPilot.Debugger in 'BadgerPilot.Debugger.pas',
+  BadgerPilot.Server in 'BadgerPilot.Server.pas',
+  BadgerPilot.Bridge in 'BadgerPilot.Bridge.pas';
+
+end.

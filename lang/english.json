@@ -1,0 +1,43 @@
+{
+  "language": "english",
+  "severity": {
+    "fatal": ["fatal"],
+    "error": ["error"],
+    "warning": ["warn"],
+    "hint": ["hint"]
+  },
+  "dialogs": {
+    "license_or_security": ["license", "licence", "security", "certificate", "regist"],
+    "debugger_exception": ["exception class", "raised exception", "debugger exception", "texception"],
+    "reload": ["reload"],
+    "overwrite": ["overwrite", "replace"],
+    "save": ["save"],
+    "discard": ["discard"],
+    "missing_file": ["not found", "could not find", "missing"],
+    "project_group": ["project group"],
+    "outside_change": ["outside"]
+  },
+  "buttons": {
+    "yes": ["Yes"],
+    "no": ["No"],
+    "yes_all": ["Yes to All", "Yes to all"],
+    "no_all": ["No to All", "No to all"],
+    "ok": ["OK"],
+    "cancel": ["Cancel"],
+    "retry": ["Retry"],
+    "ignore": ["Ignore"],
+    "save": ["Save", "Yes"],
+    "save_all": ["Save All", "Yes to All"],
+    "discard": ["Discard", "Don't Save", "No"],
+    "reload": ["Reload", "Yes"],
+    "reload_all": ["Reload All", "Yes to All"],
+    "break": ["Break"],
+    "continue": ["Continue"]
+  },
+  "patterns": {
+    "debugger_exception": ["exception class\\s+(\\S+)\\s+with message\\s+'(.*)'"]
+  },
+  "program": {
+    "memory_leak": ["Memory Leak"]
+  }
+}
