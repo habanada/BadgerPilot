@@ -160,3 +160,5 @@ Desktop.ini
 
 # Values of one machine
 /config.local.json
+
+*.old
