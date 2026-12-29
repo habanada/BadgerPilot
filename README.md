@@ -87,11 +87,23 @@ powershell -File tools\Invoke-IdeCommand.ps1 debug.start project=E:\path\App.dpr
 
 ## MCP server
 
-Build `mcp\BadgerPilotMcp.dproj` (Win32) and register the program as a stdio MCP server, for example:
+1. Build `mcp\BadgerPilotMcp.dproj` (Win32) in the IDE.
+2. Register the program as a stdio MCP server. Use forward slashes; a Unix-like shell removes backslashes.
+
+Claude Code (`--scope user` makes the server available in every project): <!-- hook-ignore -->
 
 ```
-claude mcp add badgerpilot -- E:\Projects\BadgerPilot\mcp\bin\BadgerPilotMcp.exe
+claude mcp add --scope user badgerpilot -- C:/path/to/BadgerPilot/mcp/bin/BadgerPilotMcp.exe
+claude mcp get badgerpilot
 ```
+
+Codex: <!-- hook-ignore -->
+
+```
+codex mcp add badgerpilot -- C:/path/to/BadgerPilot/mcp/bin/BadgerPilotMcp.exe
+```
+
+Restart the agent and start the IDE with the `BadgerPilot` package installed.
 
 The tools carry the command names with `_` instead of `.`, for example `build`, `app_run`, `editor_write`,
 `debug_start`. The program has to stay in `mcp\bin`, it starts `tools\Close-IdeWindow.ps1` during builds.
@@ -138,4 +150,3 @@ Win32; debugging is also tested with Win64.
 ## Licence
 
 MIT, see `LICENSE`. The licence terms of the installed Delphi edition apply to the IDE being controlled.
-# BadgerPilot
