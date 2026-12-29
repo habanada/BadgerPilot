@@ -20,6 +20,7 @@ Tested with Delphi 13 (BDS 37.0) with the German and the English IDE.
 | `tools\Invoke-IdeCommand.ps1` | Send one command to the pipe and print the JSON answer |
 | `tools\Invoke-Ide.ps1`, `tools\Get-Ide.ps1` | Open projects, list running IDEs |
 | `tools\Close-IdeWindow.ps1` | Close the compile result window during a job |
+| `tools\Install.ps1` | First installation |
 | `tools\Update-Plugin.ps1` | Compile the package and replace the installed BPL |
 | `mcp\` | MCP server `BadgerPilotMcp` |
 | `skill\badgerpilot\` | Skill for Claude Code and Codex |
@@ -30,21 +31,31 @@ Tested with Delphi 13 (BDS 37.0) with the German and the English IDE.
 
 ## Install
 
-1. Open `plugin\BadgerPilot.dproj`, platform Win32 (`bds.exe` is a 32-bit program).
-2. Build, then Install from the project context menu.
+Close all IDEs and run:
 
-Then adjust `config.json` and run once, with all IDEs closed, `tools\Update-Plugin.ps1`. It records the folder
-under `HKCU\Software\BadgerPilot`, so that the installed package finds `config.json` and `lang\`. The same
-script applies later changes to the package.
+```
+powershell -ExecutionPolicy Bypass -File tools\Install.ps1
+```
+
+The script finds the installed Delphi versions (the newest one is used, `-BdsVersion` selects another), records
+the folder under `HKCU\Software\BadgerPilot`, builds the MCP server, registers it with the agents found on the
+machine and links the skill. `-WhatIf` only shows what would be done.
+
+One step is manual on the first installation: the script opens `plugin\BadgerPilot.dproj` in the IDE, where the
+package is built and installed from the project context menu (platform Win32, `bds.exe` is a 32-bit program).
+The script waits for it and continues.
+
+Later changes to the package: close all IDEs and run `tools\Update-Plugin.ps1`.
 
 ## Configuration
 
-`config.json`:
+`config.json`, overridden value by value by `config.local.json` (not part of the repository):
 
-| Value | Meaning | Without the value |
+| Value | Meaning | Empty |
 |---|---|---|
 | `exchangeDir` | exchange folder of IDE and clients | `%LOCALAPPDATA%\BadgerPilot\bridge` |
 | `workDir` | build folder of `Update-Plugin.ps1` | `%LOCALAPPDATA%\BadgerPilot` |
+| `bdsVersion` | Delphi version, for example `37.0` | the newest installed one |
 | `bdsPath` | `bds.exe` for `-Launch` | taken from the registry |
 
 The environment variable `BADGERPILOT_HOME` names another BadgerPilot folder, `BADGERPILOT_DIR` another
@@ -130,10 +141,10 @@ New-Item -ItemType Junction -Path $env:USERPROFILE\.codex\skills\badgerpilot -Ta
 With exactly one IDE running:
 
 ```
-powershell -File tests\Test-Bridge.ps1 -RunDir G:\temp\BadgerPilot\tests\<run>
-powershell -File tests\Test-BridgeDialogs.ps1 -RunDir G:\temp\BadgerPilot\tests\<run>
-powershell -File tests\Test-BridgeRun.ps1 -RunDir G:\temp\BadgerPilot\tests\<run>
-powershell -File tests\Test-Mcp.ps1 -RunDir G:\temp\BadgerPilot\tests\<run>
+powershell -File tests\Test-Bridge.ps1 -RunDir <run folder>
+powershell -File tests\Test-BridgeDialogs.ps1 -RunDir <run folder>
+powershell -File tests\Test-BridgeRun.ps1 -RunDir <run folder>
+powershell -File tests\Test-Mcp.ps1 -RunDir <run folder>
 ```
 
 `Test-BridgeDialogs.ps1` brings the IDE window to the front to raise the reload question; the session has to

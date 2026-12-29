@@ -2,21 +2,40 @@
 # SPDX-License-Identifier: MIT
 $script:PilotHome = Split-Path $PSScriptRoot -Parent
 
-# Value of config.json, or the default if the file or the value is missing.
+# Value of config.local.json or config.json, or the default if neither file holds one.
 function Get-BpSetting {
   param([string]$Name, [string]$Default = '')
-  $file = Join-Path $script:PilotHome 'config.json'
-  if (Test-Path -LiteralPath $file) {
-    $value = (Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json).$Name
-    if ($value) { return $value }
+  foreach ($leaf in 'config.local.json', 'config.json') {
+    $file = Join-Path $script:PilotHome $leaf
+    if (Test-Path -LiteralPath $file) {
+      $value = (Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json).$Name
+      if ($value) { return $value }
+    }
   }
   return $Default
 }
 
+# Installed Delphi versions from the registry, newest first.
+function Get-BpDelphi {
+  $key = 'HKCU:\Software\Embarcadero\BDS'
+  if (-not (Test-Path $key)) { return @() }
+  return @(Get-ChildItem $key | ForEach-Object {
+    $root = (Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue).RootDir
+    if ($root -and (Test-Path -LiteralPath (Join-Path $root 'bin\bds.exe'))) {
+      [pscustomobject]@{ Version = $_.PSChildName; Bds = (Join-Path $root 'bin\bds.exe') }
+    }
+  } | Sort-Object { [version]$_.Version } -Descending)
+}
+
+function Get-BpBdsVersion {
+  $newest = @(Get-BpDelphi) | Select-Object -First 1
+  return (Get-BpSetting 'bdsVersion' $(if ($newest) { $newest.Version } else { '' }))
+}
+
 function Get-BpDefaultBds {
-  $root = (Get-ItemProperty 'HKCU:\Software\Embarcadero\BDS\37.0' -ErrorAction SilentlyContinue).RootDir
-  $fallback = if ($root) { Join-Path $root 'bin\bds.exe' } else { '' }
-  return (Get-BpSetting 'bdsPath' $fallback)
+  $version = Get-BpBdsVersion
+  $found = @(Get-BpDelphi) | Where-Object { $_.Version -eq $version } | Select-Object -First 1
+  return (Get-BpSetting 'bdsPath' $(if ($found) { $found.Bds } else { '' }))
 }
 
 $script:DefaultBds = Get-BpDefaultBds

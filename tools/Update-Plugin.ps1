@@ -13,12 +13,13 @@
 #>
 param(
   [string]$WorkDir = '',
-  [string]$BdsVersion = '37.0'
+  [string]$BdsVersion = ''
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 . (Join-Path $PSScriptRoot 'Ide-Common.ps1')
+if (-not $BdsVersion) { $BdsVersion = Get-BpBdsVersion }
 if (-not $WorkDir) { $WorkDir = Get-BpSetting 'workDir' (Join-Path $env:LOCALAPPDATA 'BadgerPilot') }
 # The installed package finds config.json and lang\ through this entry.
 New-Item -Path 'HKCU:\Software\BadgerPilot' -Force | Out-Null

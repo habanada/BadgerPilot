@@ -9,10 +9,12 @@ the scripts, the command pipe and the dialog rules.
 - The projects to build are in the open project group, or the `.dproj` path exists (the plugin opens it).
 - The IDE is idle: no modal dialog, no debugging session, no other build.
 
+`<BadgerPilot>` is the install folder (registry value `HKCU\Software\BadgerPilot`, `Home`).
+
 ## Build
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File E:\Projects\BadgerPilot\tools\Invoke-IdeBuild.ps1 [options]
+powershell -NoProfile -ExecutionPolicy Bypass -File <BadgerPilot>\tools\Invoke-IdeBuild.ps1 [options]
 ```
 
 | Option | Meaning | Default |
@@ -44,7 +46,7 @@ while one is running.
 
 ## Several IDEs
 
-Every IDE instance registers itself in `G:\temp\BadgerPilot\bridge\ides\<pid>\` with `info.json`
+Every IDE instance registers itself in `<exchange folder>\ides\<pid>\` with `info.json`
 (pid, window title, window handle, project group, active project, all projects, busy flag; refreshed every
 2 seconds while idle). Selection for a build:
 
@@ -64,7 +66,7 @@ A dead process leaves no entry: folders of vanished IDEs are removed on the next
 
 ## Exchange folder
 
-`G:\temp\BadgerPilot\bridge` (`exchangeDir` in `config.json`; environment variable `BADGERPILOT_DIR` overrides it).
+`%LOCALAPPDATA%\BadgerPilot\bridge` (`exchangeDir` in `config.json` or `config.local.json`; environment variable `BADGERPILOT_DIR` overrides it).
 The request files below live in the per-IDE folder `ides\<pid>\`.
 
 | File | Meaning |
@@ -202,7 +204,7 @@ A script `_dev\job-helper.ps1`, if present, runs with `-Watch` for the duration 
 
 ## Limits
 
-- Compiler messages are read by selecting all and copying in the IDE message view and reading the clipboard (the previous text clipboard content is restored). `build.result` holds `messages`, `errors`, `warnings`, `hints` per project; `build.diag` notes how many lines were read. Set `BADGERPILOT_DIAG=1` in the IDE environment for a full dump of the message window structure.
+- Compiler messages are read by selecting all and copying in the IDE message view and reading the clipboard. IDE instances take turns through the mutex `Local\BadgerPilot.Clipboard`, and the previous content is put back in all formats (text, images, file lists). `build.result` holds `messages`, `errors`, `warnings`, `hints` per project; `build.diag` notes how many lines were read. Set `BADGERPILOT_DIAG=1` in the IDE environment for a full dump of the message window structure.
 - `-Config` and `-Platform` change the active configuration of the project in the IDE and leave it set after the build.
 - The plugin runs the build in the IDE main thread; the IDE is unresponsive while it builds.
 - To update the package, close all IDEs and run `tools\Update-Plugin.ps1`.

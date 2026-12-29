@@ -7,8 +7,13 @@ description: Use to compile, run, test or debug a Delphi project through the run
 
 The running Delphi IDE does the compiling and debugging. A build is proven only by the result of this tool.
 
-Install folder: `E:\Projects\BadgerPilot`. Full reference: `E:\Projects\BadgerPilot\AGENTS.md`; read it for
-command parameters, dialog rules and error codes.
+The install folder is recorded in the registry. `<BadgerPilot>` below stands for it:
+
+```
+(Get-ItemProperty HKCU:\Software\BadgerPilot).Home
+```
+
+Full reference: `<BadgerPilot>\AGENTS.md`; read it for command parameters, dialog rules and error codes.
 
 ## Two ways to call it
 
@@ -17,8 +22,8 @@ command parameters, dialog rules and error codes.
 - **Scripts**, always available:
 
 ```
-powershell -NoProfile -ExecutionPolicy Bypass -File E:\Projects\BadgerPilot\tools\Invoke-IdeBuild.ps1 -Project <file.dproj> [-Mode make|build] [-Config <name>] [-Platform Win32|Win64] [-Launch]
-powershell -NoProfile -ExecutionPolicy Bypass -File E:\Projects\BadgerPilot\tools\Invoke-IdeCommand.ps1 <command> [name=value ...]
+powershell -NoProfile -ExecutionPolicy Bypass -File <BadgerPilot>\tools\Invoke-IdeBuild.ps1 -Project <file.dproj> [-Mode make|build] [-Config <name>] [-Platform Win32|Win64] [-Launch]
+powershell -NoProfile -ExecutionPolicy Bypass -File <BadgerPilot>\tools\Invoke-IdeCommand.ps1 <command> [name=value ...]
 ```
 
 `-Launch` starts an IDE with the project if none has it open. Build exit codes: 0 ok, 1 failed, 2 no answer,

@@ -14,7 +14,7 @@ uses
   System.SysUtils, System.Classes, System.IOUtils, System.JSON,
   System.Diagnostics, System.DateUtils, System.Generics.Collections, System.Rtti, System.TypInfo,
   Winapi.Windows, Vcl.Controls, Vcl.Forms, Vcl.ExtCtrls, Vcl.StdCtrls, Vcl.Menus, Vcl.ActnList, Vcl.Clipbrd, ToolsAPI,
-  BadgerPilot.Common, BadgerPilot.Config, BadgerPilot.Dialogs, BadgerPilot.Editor, BadgerPilot.Debugger, BadgerPilot.Server, BadgerPilot.Messages, BadgerPilot.Project;
+  BadgerPilot.Common, BadgerPilot.Config, BadgerPilot.Dialogs, BadgerPilot.Editor, BadgerPilot.Debugger, BadgerPilot.Server, BadgerPilot.Messages, BadgerPilot.Project, BadgerPilot.Clipboard;
 
 type
   TBridge = class
@@ -212,10 +212,10 @@ end;
 procedure ReadByCopy(const AForm: TForm; ATexts, ADiag: TStrings);
 const
   Sentinel = '<<badgerpilot-no-copy>>';
+  Attempts = 3;
 var
   SelectAll, CopyItem: TComponent;
-  Prev, Got: string;
-  HadPrev: Boolean;
+  Got: string;
 begin
   SelectAll := AForm.FindComponent('EditSelectAll');
   CopyItem := AForm.FindComponent('EditCopyItem');
@@ -224,21 +224,31 @@ begin
     ADiag.Add('copy: menu items not found');
     Exit;
   end;
-  HadPrev := Clipboard.HasFormat(CF_UNICODETEXT);
-  Prev := '';
-  if HadPrev then
-    Prev := Clipboard.AsText;
-  try
-    Clipboard.AsText := Sentinel;
-    TMenuItem(SelectAll).Click;
-    TMenuItem(CopyItem).Click;
-    Got := Clipboard.AsText;
-  finally
-    if HadPrev then
-      Clipboard.AsText := Prev
-    else
-      Clipboard.Clear;
-  end;
+  Got := '';
+  if not BorrowClipboard(
+    procedure
+    var
+      I: Integer;
+    begin
+      // Programs outside the lock can still open the clipboard at any moment.
+      for I := 1 to Attempts do
+      try
+        Clipboard.AsText := Sentinel;
+        TMenuItem(SelectAll).Click;
+        TMenuItem(CopyItem).Click;
+        Got := Clipboard.AsText;
+        if (Got <> '') and (Got <> Sentinel) then
+          Break;
+        Sleep(100);
+      except
+        on E: Exception do
+        begin
+          ADiag.Add('copy: ' + E.Message);
+          Sleep(100);
+        end;
+      end;
+    end) then
+    ADiag.Add('copy: clipboard not available');
   if (Got = '') or (Got = Sentinel) then
     ADiag.Add('copy: nothing copied')
   else

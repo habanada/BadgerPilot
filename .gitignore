@@ -157,3 +157,6 @@ Thumbs.db
 Desktop.ini
 .DS_Store
 *.ppu
+
+# Values of one machine
+/config.local.json

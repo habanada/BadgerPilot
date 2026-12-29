@@ -22,6 +22,7 @@ contains
   BadgerPilot.Editor in 'BadgerPilot.Editor.pas',
   BadgerPilot.Debugger in 'BadgerPilot.Debugger.pas',
   BadgerPilot.Server in 'BadgerPilot.Server.pas',
+  BadgerPilot.Clipboard in 'BadgerPilot.Clipboard.pas',
   BadgerPilot.Bridge in 'BadgerPilot.Bridge.pas';
 
 end.

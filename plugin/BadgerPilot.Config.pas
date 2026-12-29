@@ -108,12 +108,32 @@ begin
   end;
 end;
 
+procedure ReadSettings(const AFile: string);
+var
+  Root: TJSONObject;
+  Pair: TJSONPair;
+begin
+  if not TFile.Exists(AFile) then
+    Exit;
+  try
+    Root := ReadObject(AFile);
+    try
+      for Pair in Root do
+        if Pair.JsonValue.Value <> '' then
+          Settings.AddOrSetValue(LowerCase(Pair.JsonString.Value), Pair.JsonValue.Value);
+    finally
+      Root.Free;
+    end;
+  except
+    on Exception do
+      Exit;
+  end;
+end;
+
 // A file that cannot be read is left out; status reports which languages are loaded.
 procedure Load;
 var
   Home, Folder, FileName: string;
-  Root: TJSONObject;
-  Pair: TJSONPair;
 begin
   if Loaded then
     Exit;
@@ -124,20 +144,9 @@ begin
   Home := HomeDir;
   if Home = '' then
     Exit;
-  FileName := TPath.Combine(Home, 'config.json');
-  if TFile.Exists(FileName) then
-    try
-      Root := ReadObject(FileName);
-      try
-        for Pair in Root do
-          Settings.AddOrSetValue(LowerCase(Pair.JsonString.Value), Pair.JsonValue.Value);
-      finally
-        Root.Free;
-      end;
-    except
-      on Exception do
-        Settings.Clear;
-    end;
+  // config.local.json holds the values of one machine and wins over config.json.
+  ReadSettings(TPath.Combine(Home, 'config.json'));
+  ReadSettings(TPath.Combine(Home, 'config.local.json'));
   Folder := TPath.Combine(Home, 'lang');
   if TDirectory.Exists(Folder) then
     for FileName in TDirectory.GetFiles(Folder, '*.json') do
