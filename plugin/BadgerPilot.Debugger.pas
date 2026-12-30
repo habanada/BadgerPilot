@@ -24,6 +24,23 @@ type
     FHasExitCode: Boolean;
     FExceptionClass: string;
     FExceptionMessage: string;
+    FWatches: TStringList;
+    FTrace: TJSONArray;
+    FPrevious: TDictionary<string, string>;
+    FRecording: Boolean;
+    FRecordLocals: Boolean;
+    FTruncated: Boolean;
+    FStopSeen: Boolean;
+    FCapturing: Boolean;
+    function ThreadsJson(const AProcess: IOTAProcess): TJSONArray;
+    function FindThread(const AProcess: IOTAProcess; AId: Integer): IOTAThread;
+    function LocalsJson(const AThread: IOTAThread): TJSONObject;
+    function WatchesJson(const AThread: IOTAThread): TJSONArray;
+    procedure ChangeWatches(const ACommand: string; const AParams: TJSONObject);
+    procedure StartRecording(const AParams: TJSONObject);
+    function RecordJson: TJSONObject;
+    procedure Capture(const AThread: IOTAThread);
+    function Report(const AThread: IOTAThread; const AParams: TJSONObject): TJSONValue;
     procedure Watch(const AProcess: IOTAProcess);
     procedure Collect;
     procedure ClearRun;
@@ -55,11 +72,14 @@ var
 implementation
 
 uses
-  System.Variants, System.RegularExpressions, Vcl.ActnList, BadgerPilot.Common, BadgerPilot.Config, BadgerPilot.Editor;
+  System.Variants, System.RegularExpressions, System.IOUtils, Vcl.ActnList, BadgerPilot.Common, BadgerPilot.Config,
+  BadgerPilot.Editor, BadgerPilot.Locals, BadgerPilot.Report;
 
 const
   // PROCESS_QUERY_LIMITED_INFORMATION is not declared by Winapi.Windows.
   QueryLimitedInformation = $1000;
+  MaxTraceEntries = 1000;
+  MaxReportThreads = 20;
 
 type
   TEvalNotifier = class(TNotifierObject, IOTAThreadNotifier, IOTAThreadNotifier160)
@@ -125,12 +145,18 @@ begin
   inherited Create;
   FLock := TCriticalSection.Create;
   FState := 'none';
+  FWatches := TStringList.Create;
+  FTrace := TJSONArray.Create;
+  FPrevious := TDictionary<string, string>.Create;
 end;
 
 destructor TDebugController.Destroy;
 begin
   if FHandle <> 0 then
     CloseHandle(FHandle);
+  FPrevious.Free;
+  FTrace.Free;
+  FWatches.Free;
   FLock.Free;
   inherited;
 end;
@@ -176,6 +202,7 @@ begin
   if FHandle <> 0 then
     CloseHandle(FHandle);
   FHandle := 0;
+  FStopSeen := False;
   FLock.Enter;
   try
     FHasExitCode := False;
@@ -240,9 +267,13 @@ var
   State, FileName: string;
   Line: Integer;
 begin
+  // An evaluation processes debug events, which can lead back here.
+  if FCapturing then
+    Exit;
   State := 'none';
   FileName := '';
   Line := 0;
+  Thread := nil;
   Current := Process;
   Watch(Current);
   Collect;
@@ -259,6 +290,19 @@ begin
       end;
     end;
   end;
+  // A stop is recorded before it is published, so a client that sees it finds the entry.
+  if ((State = 'stopped') or (State = 'fault') or (State = 'exception')) and (Thread <> nil) and
+    (Thread.State = tsStopped) then
+  begin
+    if not FStopSeen then
+    begin
+      FStopSeen := True;
+      if FRecording then
+        Capture(Thread);
+    end;
+  end
+  else
+    FStopSeen := False;
   FLock.Enter;
   try
     if (State <> FState) or (FileName <> FFile) or (Line <> FLine) then
@@ -588,12 +632,276 @@ begin
   Result := Item;
 end;
 
+function TDebugController.ThreadsJson(const AProcess: IOTAProcess): TJSONArray;
+var
+  I: Integer;
+  Thread: IOTAThread;
+  Item: TJSONObject;
+begin
+  Result := TJSONArray.Create;
+  for I := 0 to AProcess.ThreadCount - 1 do
+  begin
+    Thread := AProcess.Threads[I];
+    Item := TJSONObject.Create;
+    Item.AddPair('id', TJSONNumber.Create(Int64(Thread.GetOSThreadID)));
+    Item.AddPair('name', Thread.ThreadName);
+    Item.AddPair('current', TJSONBool.Create((AProcess.CurrentThread <> nil) and
+      (AProcess.CurrentThread.GetOSThreadID = Thread.GetOSThreadID)));
+    Result.AddElement(Item);
+  end;
+end;
+
+function TDebugController.FindThread(const AProcess: IOTAProcess; AId: Integer): IOTAThread;
+var
+  I: Integer;
+begin
+  for I := 0 to AProcess.ThreadCount - 1 do
+    if Int64(AProcess.Threads[I].GetOSThreadID) = AId then
+    begin
+      Result := AProcess.Threads[I];
+      if Result.State <> tsStopped then
+        raise EBridgeError.Create('not_stopped', 'the thread is not stopped');
+      Exit;
+    end;
+  raise EBridgeError.Create('not_found', 'no thread ' + IntToStr(AId) + ' (see debug.threads)');
+end;
+
+// The names come from the source of the routine at the stop position; each is then evaluated.
+function TDebugController.LocalsJson(const AThread: IOTAThread): TJSONObject;
+var
+  FileName, Name: string;
+  Found: TRoutineLocals;
+  List: TJSONArray;
+  Item, Value: TJSONObject;
+begin
+  FileName := AThread.CurrentFile;
+  if (FileName = '') or not TFile.Exists(FileName) then
+    raise EBridgeError.Create('not_found', 'the process is not stopped at a line with source');
+  if not FindRoutineLocals(ReadTextFile(FileName), AThread.CurrentLine, Found) then
+    raise EBridgeError.Create('not_found', 'no routine at the stop position');
+  Result := TJSONObject.Create;
+  Result.AddPair('routine', Found.Routine);
+  Result.AddPair('file', FileName);
+  Result.AddPair('line', TJSONNumber.Create(Integer(AThread.CurrentLine)));
+  List := TJSONArray.Create;
+  Result.AddPair('variables', List);
+  for Name in Found.Names do
+  begin
+    Value := Evaluate(AThread, Name, False);
+    try
+      Item := TJSONObject.Create;
+      Item.AddPair('name', Name);
+      Item.AddPair('ok', TJSONBool.Create(Value.GetValue<Boolean>('ok')));
+      Item.AddPair('value', Value.GetValue<string>('value'));
+      List.AddElement(Item);
+    finally
+      Value.Free;
+    end;
+  end;
+end;
+
+// Without a thread only the expressions are listed.
+function TDebugController.WatchesJson(const AThread: IOTAThread): TJSONArray;
+var
+  Expression: string;
+  Item: TJSONObject;
+begin
+  Result := TJSONArray.Create;
+  for Expression in FWatches do
+    if AThread <> nil then
+      Result.AddElement(Evaluate(AThread, Expression, False))
+    else
+    begin
+      Item := TJSONObject.Create;
+      Item.AddPair('expression', Expression);
+      Result.AddElement(Item);
+    end;
+end;
+
+procedure TDebugController.ChangeWatches(const ACommand: string; const AParams: TJSONObject);
+var
+  Index: Integer;
+begin
+  if ACommand = 'debug.watch.add' then
+  begin
+    if FWatches.IndexOf(RequireStr(AParams, 'expression')) < 0 then
+      FWatches.Add(RequireStr(AParams, 'expression'));
+  end
+  else if ParamBoolOf(AParams, 'all') then
+    FWatches.Clear
+  else
+  begin
+    Index := FWatches.IndexOf(RequireStr(AParams, 'expression'));
+    if Index < 0 then
+      raise EBridgeError.Create('not_found', 'no watch ' + ParamStrOf(AParams, 'expression'));
+    FWatches.Delete(Index);
+  end;
+end;
+
+procedure TDebugController.StartRecording(const AParams: TJSONObject);
+begin
+  FreeAndNil(FTrace);
+  FTrace := TJSONArray.Create;
+  FPrevious.Clear;
+  FTruncated := False;
+  FRecordLocals := ParamBoolOf(AParams, 'locals');
+  FRecording := True;
+  // A position the process already stands at is the first entry.
+  FStopSeen := False;
+  Refresh;
+end;
+
+function TDebugController.RecordJson: TJSONObject;
+begin
+  Result := TJSONObject.Create;
+  Result.AddPair('recording', TJSONBool.Create(FRecording));
+  Result.AddPair('truncated', TJSONBool.Create(FTruncated));
+  Result.AddPair('entries', TJSONValue(FTrace.Clone));
+end;
+
+// One entry per stop: position, watch values and, if wanted, the locals, with the names that changed.
+procedure TDebugController.Capture(const AThread: IOTAThread);
+var
+  Entry, Values: TJSONObject;
+  Changed: TJSONArray;
+
+  procedure Put(const AKey, AName, AValue: string);
+  var
+    Before: string;
+  begin
+    if Values.GetValue(AName) <> nil then
+      Exit;
+    Values.AddPair(AName, AValue);
+    if FPrevious.TryGetValue(AKey, Before) and (Before <> AValue) then
+      Changed.Add(AName);
+    FPrevious.AddOrSetValue(AKey, AValue);
+  end;
+
+var
+  Expression, Routine: string;
+  Value, Locals: TJSONObject;
+  Item: TJSONValue;
+begin
+  if FTrace.Count >= MaxTraceEntries then
+  begin
+    FRecording := False;
+    FTruncated := True;
+    Exit;
+  end;
+  FCapturing := True;
+  try
+    Entry := TJSONObject.Create;
+    FTrace.AddElement(Entry);
+    Entry.AddPair('index', TJSONNumber.Create(FTrace.Count));
+    Entry.AddPair('time', IsoNow);
+    Entry.AddPair('thread', TJSONNumber.Create(Int64(AThread.GetOSThreadID)));
+    if AThread.CurrentFile <> '' then
+    begin
+      Entry.AddPair('file', AThread.CurrentFile);
+      Entry.AddPair('line', TJSONNumber.Create(Integer(AThread.CurrentLine)));
+    end;
+    Values := TJSONObject.Create;
+    Changed := TJSONArray.Create;
+    Entry.AddPair('values', Values);
+    Entry.AddPair('changed', Changed);
+    for Expression in FWatches do
+    begin
+      Value := Evaluate(AThread, Expression, False);
+      try
+        Put(Expression, Expression, Value.GetValue<string>('value'));
+      finally
+        Value.Free;
+      end;
+    end;
+    if FRecordLocals then
+      try
+        Locals := LocalsJson(AThread);
+        try
+          Routine := Locals.GetValue<string>('routine');
+          Entry.AddPair('routine', Routine);
+          for Item in Locals.GetValue<TJSONArray>('variables') do
+            Put(Routine + '|' + Item.GetValue<string>('name'), Item.GetValue<string>('name'),
+              Item.GetValue<string>('value'));
+        finally
+          Locals.Free;
+        end;
+      except
+        // A stop without source has a position but no variables.
+        on EBridgeError do
+          ;
+      end;
+  finally
+    FCapturing := False;
+  end;
+end;
+
+function TDebugController.Report(const AThread: IOTAThread; const AParams: TJSONObject): TJSONValue;
+var
+  Data: TJSONObject;
+  Threads, Stack: TJSONArray;
+  Current: IOTAProcess;
+  Thread: IOTAThread;
+  Item: TJSONValue;
+  I, Frames, Context: Integer;
+
+  procedure AddSource(const AStack: TJSONArray);
+  var
+    Frame: TJSONValue;
+    Source: TJSONArray;
+  begin
+    for Frame in AStack do
+    begin
+      Source := SourceContext(Frame.GetValue<string>('file', ''), Frame.GetValue<Integer>('line', 0), Context);
+      if Source <> nil then
+        TJSONObject(Frame).AddPair('source', Source);
+    end;
+  end;
+
+begin
+  Frames := ParamIntOf(AParams, 'max', 20);
+  Context := ParamIntOf(AParams, 'context', 3);
+  Current := Process;
+  Data := Snapshot;
+  try
+    Data.AddPair('time', IsoNow);
+    Stack := StackJson(AThread, Frames);
+    Data.AddPair('stack', Stack);
+    AddSource(Stack);
+    try
+      Data.AddPair('locals', LocalsJson(AThread));
+    except
+      on E: EBridgeError do
+        Data.AddPair('localsMissing', E.Message);
+    end;
+    Data.AddPair('watches', WatchesJson(AThread));
+    Threads := ThreadsJson(Current);
+    Data.AddPair('threads', Threads);
+    for I := 0 to Threads.Count - 1 do
+    begin
+      Item := Threads.Items[I];
+      if (I >= MaxReportThreads) or Item.GetValue<Boolean>('current') then
+        Continue;
+      Thread := Current.Threads[I];
+      if Thread.State = tsStopped then
+      begin
+        Stack := StackJson(Thread, Frames);
+        TJSONObject(Item).AddPair('stack', Stack);
+        AddSource(Stack);
+      end;
+    end;
+    Data.AddPair('text', ReportText(Data));
+  except
+    Data.Free;
+    raise;
+  end;
+  Result := Data;
+end;
+
 function TDebugController.Handle(const ACommand: string; const AParams: TJSONObject): TJSONValue;
 var
   Current: IOTAProcess;
   Thread: IOTAThread;
   List: TJSONArray;
-  Item: TJSONObject;
   Mode: TOTARunMode;
   I: Integer;
   Debug: IOTADebuggerServices;
@@ -617,6 +925,29 @@ begin
       List.AddElement(BreakpointJson(Debug.SourceBkpts[I]));
     Exit(List);
   end;
+  if (ACommand = 'debug.watch.add') or (ACommand = 'debug.watch.remove') or (ACommand = 'debug.watch.list') then
+  begin
+    if ACommand <> 'debug.watch.list' then
+      ChangeWatches(ACommand, AParams);
+    Current := Process;
+    Thread := nil;
+    if Current <> nil then
+      Thread := Current.CurrentThread;
+    if (Thread <> nil) and (Thread.State <> tsStopped) then
+      Thread := nil;
+    Exit(WatchesJson(Thread));
+  end;
+  if ACommand = 'debug.record.start' then
+  begin
+    StartRecording(AParams);
+    Exit(RecordJson);
+  end;
+  if (ACommand = 'debug.record.stop') or (ACommand = 'debug.record.get') then
+  begin
+    if ACommand = 'debug.record.stop' then
+      FRecording := False;
+    Exit(RecordJson);
+  end;
   Current := Process;
   if Current = nil then
     raise EBridgeError.Create('no_process', 'no process is being debugged');
@@ -633,25 +964,19 @@ begin
     Exit(Snapshot);
   end;
   if ACommand = 'debug.threads' then
-  begin
-    List := TJSONArray.Create;
-    for I := 0 to Current.ThreadCount - 1 do
-    begin
-      Thread := Current.Threads[I];
-      Item := TJSONObject.Create;
-      Item.AddPair('id', TJSONNumber.Create(Int64(Thread.GetOSThreadID)));
-      Item.AddPair('name', Thread.ThreadName);
-      Item.AddPair('current', TJSONBool.Create((Current.CurrentThread <> nil) and
-        (Current.CurrentThread.GetOSThreadID = Thread.GetOSThreadID)));
-      List.AddElement(Item);
-    end;
-    Exit(List);
-  end;
+    Exit(ThreadsJson(Current));
+  // Another thread than the current one can be read, but not stepped or evaluated in.
+  if (ACommand = 'debug.stack') and (ParamIntOf(AParams, 'thread') <> 0) then
+    Exit(StackJson(FindThread(Current, ParamIntOf(AParams, 'thread')), ParamIntOf(AParams, 'max', 50)));
   Thread := RequireStopped;
   if ACommand = 'debug.stack' then
     Exit(StackJson(Thread, ParamIntOf(AParams, 'max', 50)));
   if ACommand = 'debug.evaluate' then
     Exit(Evaluate(Thread, RequireStr(AParams, 'expression'), ParamBoolOf(AParams, 'sideEffects')));
+  if ACommand = 'debug.locals' then
+    Exit(LocalsJson(Thread));
+  if ACommand = 'debug.report' then
+    Exit(Report(Thread, AParams));
   if ACommand = 'debug.continue' then
     Mode := ormRun
   else if ACommand = 'debug.step_over' then
@@ -665,6 +990,7 @@ begin
   FLock.Enter;
   try
     FState := 'running';
+    FStopSeen := False;
     FFile := '';
     FLine := 0;
     Inc(FSequence);

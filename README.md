@@ -94,6 +94,7 @@ powershell -File tools\Invoke-IdeBuild.ps1 -Project E:\path\App.dproj -Config Re
 powershell -File tools\Invoke-IdeCommand.ps1 app.run project=E:\path\App.dproj
 powershell -File tools\Invoke-IdeCommand.ps1 editor.list
 powershell -File tools\Invoke-IdeCommand.ps1 debug.start project=E:\path\App.dproj
+powershell -File tools\Invoke-IdeCommand.ps1 debug.report
 ```
 
 ## MCP server

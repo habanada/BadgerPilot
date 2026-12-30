@@ -88,6 +88,8 @@
         <DCCReference Include="BadgerPilot.Project.pas"/>
         <DCCReference Include="BadgerPilot.Dialogs.pas"/>
         <DCCReference Include="BadgerPilot.Editor.pas"/>
+        <DCCReference Include="BadgerPilot.Locals.pas"/>
+        <DCCReference Include="BadgerPilot.Report.pas"/>
         <DCCReference Include="BadgerPilot.Debugger.pas"/>
         <DCCReference Include="BadgerPilot.Server.pas"/>
         <DCCReference Include="BadgerPilot.Clipboard.pas"/>

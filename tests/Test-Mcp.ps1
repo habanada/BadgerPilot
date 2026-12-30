@@ -38,7 +38,7 @@ try {
   $init = Rpc 'initialize' @{ protocolVersion = '2025-06-18'; capabilities = @{}; clientInfo = @{ name = 'test'; version = '1' } }
   Check 'initialize answers with the server name' ($init.result.serverInfo.name -eq 'badgerpilot') $init
   $tools = (Rpc 'tools/list').result.tools
-  Check 'tools/list has the tools with schemas' ($tools.Count -eq 49 -and ($tools | Where-Object name -eq 'editor_read').inputSchema.required -contains 'file') $tools.Count
+  Check 'tools/list has the tools with schemas' ($tools.Count -eq 57 -and ($tools | Where-Object name -eq 'editor_read').inputSchema.required -contains 'file') $tools.Count
   $loaded = Tool 'config_reload'
   Check 'config_reload reads both language files' (@($loaded.data) -contains 'german' -and @($loaded.data) -contains 'english') $loaded
   $ides = Tool 'ide_list'

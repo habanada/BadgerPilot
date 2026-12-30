@@ -38,7 +38,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <BadgerPilot>\tools\Invoke-I
 4. Verify: `app.run project=<dproj> args=...` (exit code, stdout, debug output, memory leaks, message boxes) or
    `test.run project=<dproj>` for a DUnitX console project.
 5. For a failure at run time: `debug.break.add`, `debug.start`, `debug.wait`, `debug.stack`, `debug.evaluate`,
-   `debug.stop`.
+   `debug.stop`. `debug.report` gives exception, stacks with source and variables in one call; `debug.record.start`
+   with `debug.watch.add` shows how values change from stop to stop.
 
 `test.run` needs `TDUnitX.CheckCommandLine` and `TDUnitXXMLNUnitFileLogger` (unit `DUnitX.Loggers.Xml.NUnit`) in the
 test project.

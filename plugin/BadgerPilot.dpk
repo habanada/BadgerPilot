@@ -20,6 +20,8 @@ contains
   BadgerPilot.Project in 'BadgerPilot.Project.pas',
   BadgerPilot.Dialogs in 'BadgerPilot.Dialogs.pas',
   BadgerPilot.Editor in 'BadgerPilot.Editor.pas',
+  BadgerPilot.Locals in 'BadgerPilot.Locals.pas',
+  BadgerPilot.Report in 'BadgerPilot.Report.pas',
   BadgerPilot.Debugger in 'BadgerPilot.Debugger.pas',
   BadgerPilot.Server in 'BadgerPilot.Server.pas',
   BadgerPilot.Clipboard in 'BadgerPilot.Clipboard.pas',

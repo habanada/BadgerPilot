@@ -119,7 +119,11 @@ Error codes: `bad_request`, `unsupported`, `not_found`, `not_open`, `conflict`, 
 | `debug.start` | `project`, `args` | syncs, compiles and runs under the debugger (F9) |
 | `debug.state`, `debug.wait` | `since` (sequence of the last state) | `state`, `file`, `line`, `sequence`; `debug.wait` also returns when a dialog opens |
 | `debug.continue`, `debug.step_over`, `debug.step_into`, `debug.step_out`, `debug.pause`, `debug.stop` | | |
-| `debug.stack`, `debug.threads` | `max` | |
+| `debug.stack`, `debug.threads` | `max`, `thread` (id from `debug.threads`, stack only) | |
+| `debug.locals` | | `routine`, `variables` (`name`, `ok`, `value`) of the stop position |
+| `debug.report` | `max` (frames), `context` (source lines around a frame) | exception, stacks with source, variables, watches, threads; `text` is Markdown |
+| `debug.watch.add`, `debug.watch.remove`, `debug.watch.list` | `expression` or `all` | watches, with values while stopped |
+| `debug.record.start`, `debug.record.stop`, `debug.record.get` | `locals` (record the variables too) | `recording`, `truncated`, `entries` (`file`, `line`, `values`, `changed`) |
 | `debug.evaluate` | `expression`, `sideEffects` | `ok`, `value` |
 | `debug.break.add` | `file`, `line`, `condition`, `passCount` | |
 | `debug.break.remove`, `debug.break.list` | `file`, `line` or `all` | |
@@ -158,6 +162,16 @@ debugger reported one.
 
 Typical debug sequence: `debug.break.add`, `debug.start`, `debug.wait since=<sequence>`, `debug.stack`,
 `debug.evaluate`, `debug.continue`.
+
+`debug.locals` reads the names of parameters and variables from the source of the routine at the stop position and
+evaluates each one; conditional compilation is not considered. A variable that is not assigned yet shows whatever
+its memory holds. When the program stopped inside a system library, as with a raised exception, there are no
+variables; the report states this and still lists the stack with source. A caller frame points to the line where
+execution resumes, which can be the line after the call.
+
+A recording holds one entry per stop (at most 1000) with the watch values and, with `locals`, the variables;
+`changed` lists the names whose value differs from the previous entry. Watches and the recording are kept in the
+IDE until it closes.
 
 ## MCP server
 

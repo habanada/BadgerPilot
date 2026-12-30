@@ -32,7 +32,7 @@ type
   end;
 
 const
-  Tools: array[0..48] of TTool = (
+  Tools: array[0..56] of TTool = (
     (Name: 'config_reload'; Command: 'config.reload'; Params: '';
       Description: 'Read config.json and the language files again'),
     (Name: 'ide_list'; Command: ''; Params: ''; Description: 'Running Delphi IDEs with their project groups'),
@@ -97,7 +97,22 @@ const
     (Name: 'debug_step_over'; Command: 'debug.step_over'; Params: ''; Description: 'Step over'),
     (Name: 'debug_step_into'; Command: 'debug.step_into'; Params: ''; Description: 'Step into'),
     (Name: 'debug_step_out'; Command: 'debug.step_out'; Params: ''; Description: 'Step out'),
-    (Name: 'debug_stack'; Command: 'debug.stack'; Params: 'max:i'; Description: 'Call stack'),
+    (Name: 'debug_stack'; Command: 'debug.stack'; Params: 'max:i,thread:i';
+      Description: 'Call stack of the current thread, or of the thread id given'),
+    (Name: 'debug_locals'; Command: 'debug.locals'; Params: '';
+      Description: 'Parameters and local variables of the routine at the stop position, with values'),
+    (Name: 'debug_report'; Command: 'debug.report'; Params: 'max:i,context:i';
+      Description: 'Report of a stopped program: exception, stacks with source, variables, watches; text is Markdown'),
+    (Name: 'debug_watch_add'; Command: 'debug.watch.add'; Params: 'expression:s!';
+      Description: 'Watch an expression; values are returned while stopped'),
+    (Name: 'debug_watch_remove'; Command: 'debug.watch.remove'; Params: 'expression:s,all:b';
+      Description: 'Remove one watch or all'),
+    (Name: 'debug_watch_list'; Command: 'debug.watch.list'; Params: ''; Description: 'Watches and their values'),
+    (Name: 'debug_record_start'; Command: 'debug.record.start'; Params: 'locals:b';
+      Description: 'Record every stop: position, watches, optionally locals, and what changed'),
+    (Name: 'debug_record_stop'; Command: 'debug.record.stop'; Params: '';
+      Description: 'End the recording and return it'),
+    (Name: 'debug_record_get'; Command: 'debug.record.get'; Params: ''; Description: 'The recorded stops'),
     (Name: 'debug_evaluate'; Command: 'debug.evaluate'; Params: 'expression:s!,sideEffects:b';
       Description: 'Evaluate an expression while stopped'),
     (Name: 'debug_break_add'; Command: 'debug.break.add'; Params: 'file:s!,line:i!,condition:s,passCount:i';
