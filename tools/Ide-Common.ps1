@@ -102,7 +102,7 @@ function Get-BpIdeStart {
 }
 
 function Send-BpRequest {
-  param([object]$Ide, [hashtable]$Request, [int]$TimeoutSec = 600)
+  param([object]$Ide, [hashtable]$Request, [int]$TimeoutSec = 600, [int]$DialogSec = 15)
   foreach ($n in 'build.done', 'build.result', 'build.log', 'build.diag') {
     Remove-Item -LiteralPath (Join-Path $Ide.Dir $n) -ErrorAction SilentlyContinue
   }
@@ -114,10 +114,22 @@ function Send-BpRequest {
   $startedBefore = Get-BpIdeStart $Ide
   $deadline = (Get-Date).AddSeconds($TimeoutSec)
   $ticks = 0
+  $prompt = Join-Path $Ide.Dir 'prompt.json'
+  $blockedSince = $null
   while (-not (Test-Path -LiteralPath $done)) {
     if ((Get-Date) -gt $deadline) { return $null }
     if (-not (Get-Process -Id $Ide.Pid -ErrorAction SilentlyContinue)) { return $null }
     $ticks++
+    # A dialog that nobody answers keeps the request from ever finishing.
+    if (Test-Path -LiteralPath $prompt) {
+      if (-not $blockedSince) { $blockedSince = Get-Date }
+      elseif (((Get-Date) - $blockedSince).TotalSeconds -ge $DialogSec) {
+        $text = ''
+        try { $text = (Get-Content -LiteralPath $prompt -Raw -Encoding UTF8 | ConvertFrom-Json).text } catch { }
+        Remove-Item -LiteralPath $final -ErrorAction SilentlyContinue
+        return [pscustomobject]@{ ok = $false; projects = @(); blocked = $true; error = "the IDE is blocked by a dialog: $text" }
+      }
+    } else { $blockedSince = $null }
     if ($ticks % 8 -eq 0 -and $startedBefore) {
       $now = Get-BpIdeStart $Ide
       if ($now -and $now -ne $startedBefore) {
@@ -184,7 +196,7 @@ function Write-BpPrompts {
       try {
         $p = Get-Content -LiteralPath $pending -Raw -Encoding UTF8 | ConvertFrom-Json
         Write-Host ('IDE is waiting for an answer (pid {0}): "{1}" buttons {2}' -f $Ide.Pid, $p.text, (@($p.buttons) -join '/'))
-        Write-Host '  answer with: Close-IdeWindow.ps1 -PromptAnswer Yes|No|Cancel'
+        Write-Host '  answer with: Close-IdeWindow.ps1 -PromptAnswer Yes|No|Cancel, or Invoke-IdeCommand.ps1 prompt.respond'
       } catch { }
     }
   }

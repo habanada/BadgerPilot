@@ -7,6 +7,7 @@ param(
   [ValidateSet('build', 'make')][string]$Mode = 'build',
   [int]$TimeoutSec = 600,
   [int]$IdePid = 0,
+  [int]$DialogSec = 15,
   [switch]$Launch,
   [string]$BdsPath = '',
   [switch]$ShowHints,
@@ -51,6 +52,22 @@ function Select-Ide {
   return 4
 }
 
+# A project file the IDE cannot read ends in a modal dialog, so it is refused here.
+if ($Project -and $Project -ne 'all') {
+  if (-not (Test-Path -LiteralPath $Project -PathType Leaf)) {
+    Write-Error "project file not found: $Project"
+    exit 1
+  }
+  if ([IO.Path]::GetExtension($Project) -in '.dproj', '.groupproj') {
+    try { [xml](Get-Content -LiteralPath $Project -Raw -ErrorAction Stop) | Out-Null; $broken = (Get-Item -LiteralPath $Project).Length -eq 0 }
+    catch { $broken = $true }
+    if ($broken) {
+      Write-Error "project file is empty or not valid XML: $Project"
+      exit 1
+    }
+  }
+}
+
 $startedAt = Get-Date
 $closer = $null
 if (-not $NoDialogWatch) { $closer = Start-BpDialogCloser }
@@ -62,8 +79,12 @@ try {
   } else {
     Write-Host ('IDE pid {0}: {1}' -f $ide.Pid, $ide.Title)
     $request = @{ command = 'build'; project = $Project; config = $Config; platform = $Platform; mode = $Mode }
-    $result = Send-BpRequest -Ide $ide -Request $request -TimeoutSec $TimeoutSec
-    if (-not $result) {
+    $result = Send-BpRequest -Ide $ide -Request $request -TimeoutSec $TimeoutSec -DialogSec $DialogSec
+    if ($result.blocked) {
+      Write-BpPrompts -Since $startedAt -Ide $ide
+      Write-Error $result.error
+      $code = 2
+    } elseif (-not $result) {
       Write-Error 'no answer from the IDE plugin (IDE closed, busy, or blocked by a dialog)'
       $code = 2
       Write-BpPrompts -Since $startedAt -Ide $ide

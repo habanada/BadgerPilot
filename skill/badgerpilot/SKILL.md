@@ -26,6 +26,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <BadgerPilot>\tools\Invoke-I
 powershell -NoProfile -ExecutionPolicy Bypass -File <BadgerPilot>\tools\Invoke-IdeCommand.ps1 <command> [name=value ...]
 ```
 
+To see what a built program draws, take a picture of its windows and read the PNG:
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File <BadgerPilot>\tools\Get-AppScreenshot.ps1 -Exe <program> -Out <file.png>
+```
+
 `-Launch` starts an IDE with the project if none has it open. Build exit codes: 0 ok, 1 failed, 2 no answer,
 3 no IDE, 4 several IDEs (choose with `-IdePid`). Paths may use `/` in the pipe commands.
 

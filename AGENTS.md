@@ -32,6 +32,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <BadgerPilot>\tools\Invoke-I
 | `-ShowHints` | also print hint messages (default: errors and warnings only) | off |
 | `-AllMessages` | print every line of the message view, including the compiler command line | off |
 | `-NoDialogWatch` | do not run the dialog closer during the build | off |
+| `-DialogSec <n>` | give up when an unanswered IDE dialog has been open this long | 15 |
+
+A `.dproj` or `.groupproj` that is empty or not valid XML is refused before it reaches the IDE. A dialog that stays
+open ends the request with exit code `2` and the text of the dialog.
 
 Unmodified editor files that changed on disk are reloaded before the build; see Command pipe for conflicts.
 
@@ -43,6 +47,16 @@ Output: one line per project, `ok|failed|exception: ...`, configuration, project
 
 Run long builds in the background; a full group can take several minutes. Do not start a second request
 while one is running.
+
+## Screenshot of a program
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File <BadgerPilot>\tools\Get-AppScreenshot.ps1 -Exe <program> -Out <file.png> [-Arguments <text>] [-WaitMs 1500] [-TimeoutSec 30]
+```
+
+Starts the built program, saves every visible window of it as PNG (`file.png`, `file-2.png`, ...) with its title
+and size, and ends the process again. It does not need the IDE. Exit code `1` if the program showed no window.
+Files below a `PE-Corpus` folder are refused.
 
 ## Several IDEs
 
